@@ -159,7 +159,9 @@ next:
 int h264_find_nalu(const uint8_t *buf, size_t len, size_t *start, size_t *end)
 {
 	int res = 0;
-	size_t sc1 = 0, sc2 = 0, ec = 0;
+	size_t sc1 = 0;
+	size_t sc2 = 0;
+	size_t ec = 0;
 	ULOG_ERRNO_RETURN_ERR_IF(buf == NULL, EINVAL);
 	ULOG_ERRNO_RETURN_ERR_IF(start == NULL, EINVAL);
 	ULOG_ERRNO_RETURN_ERR_IF(end == NULL, EINVAL);
@@ -192,28 +194,30 @@ int h264_bs_read_bits_ue(struct h264_bitstream *bs, uint32_t *v)
 	int leadingzeros = -1;
 	uint32_t bit = 0;
 
-	for (bit = 0; !bit; leadingzeros++) {
+	while (!bit) {
+		leadingzeros++;
 		if (h264_bs_read_bits(bs, &bit, 1) < 0)
 			return -EIO;
 	}
 
 	bit = 0;
-	if (leadingzeros) {
-		if (h264_bs_read_bits(bs, &bit, leadingzeros) < 0)
-			return -EIO;
-	}
+	if (leadingzeros && (h264_bs_read_bits(bs, &bit, leadingzeros) < 0))
+		return -EIO;
 
-	*v = (1 << leadingzeros) - 1 + bit;
+	*v = (1U << leadingzeros) - 1 + bit;
 	return leadingzeros * 2 + 1;
 }
 
 
-int h264_bs_write_bits(struct h264_bitstream *bs, uint32_t v, uint32_t n)
+int h264_bs_write_bits(struct h264_bitstream *bs, uint64_t v, uint32_t n)
 {
 	int res = 0;
 	uint32_t bits = 0;
 	uint32_t mask = 0;
 	uint32_t part = 0;
+
+	/* Ensure that 'n' is not larger than the number of digits of v */
+	ULOG_ERRNO_RETURN_ERR_IF(n > 64, EINVAL);
 
 	while (n > 0) {
 		/* Write as many bits to current byte */
@@ -221,7 +225,7 @@ int h264_bs_write_bits(struct h264_bitstream *bs, uint32_t v, uint32_t n)
 		if (bits >= n)
 			bits = n;
 		mask = (1 << bits) - 1;
-		part = v >> (n - bits) & mask;
+		part = (v >> (n - bits)) & mask;
 		bs->cache |= part << (8 - bs->cachebits - bits);
 		n -= bits;
 		bs->cachebits += bits;
@@ -286,7 +290,8 @@ int h264_bs_write_bits_ue(struct h264_bitstream *bs, uint32_t v)
 
 int h264_bs_read_bits_ff_coded(struct h264_bitstream *bs, uint32_t *v)
 {
-	int res = 0, n = 0;
+	int res = 0;
+	int n = 0;
 	uint32_t bits = 0;
 	*v = 0;
 	do {
@@ -302,7 +307,8 @@ int h264_bs_read_bits_ff_coded(struct h264_bitstream *bs, uint32_t *v)
 
 int h264_bs_write_bits_ff_coded(struct h264_bitstream *bs, uint32_t v)
 {
-	int res = 0, n = 0;
+	int res = 0;
+	int n = 0;
 	uint32_t bits = 0;
 	do {
 		bits = v > 0xff ? 0xff : v;

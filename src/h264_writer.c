@@ -82,7 +82,7 @@ static int h264_write_grey_i_slice_cabac(struct h264_bitstream *bs,
 {
 	int res = 0;
 	struct h264_cabac cabac;
-	struct h264_macroblock *mb = NULL;
+	const struct h264_macroblock *mb = NULL;
 
 	/* cabac_alignment_one_bit */
 	while (!h264_bs_byte_aligned(bs)) {
@@ -130,9 +130,11 @@ static int h264_write_grey_i_slice_cabac(struct h264_bitstream *bs,
 
 
 static int h264_write_grey_i_slice_cavlc(struct h264_bitstream *bs,
-					 struct h264_ctx *ctx,
+					 const struct h264_ctx *ctx,
 					 uint32_t mb_count)
 {
+	UNUSED(ctx);
+
 	int res = 0;
 
 	for (uint32_t i = 0; i < mb_count; i++) {
@@ -180,7 +182,7 @@ static int h264_write_skipped_p_slice_cabac(struct h264_bitstream *bs,
 {
 	int res = 0;
 	struct h264_cabac cabac;
-	struct h264_macroblock *mb = NULL;
+	const struct h264_macroblock *mb = NULL;
 
 	/* cabac_alignment_one_bit */
 	while (!h264_bs_byte_aligned(bs)) {
@@ -220,9 +222,11 @@ static int h264_write_skipped_p_slice_cabac(struct h264_bitstream *bs,
 
 
 static int h264_write_skipped_p_slice_cavlc(struct h264_bitstream *bs,
-					    struct h264_ctx *ctx,
+					    const struct h264_ctx *ctx,
 					    uint32_t mb_count)
 {
+	UNUSED(ctx);
+
 	int res = 0;
 
 	/* Slice data is simply mb_skip_run */
@@ -355,7 +359,7 @@ int h264_rewrite_slice_header(struct h264_bitstream *bs,
 	/* Blend the last % 8 bits of the new slice header
 	 * with the first bits of the slice data */
 	if (tmp_bs.cachebits != 0) {
-		uint8_t mask = (1 << (8 - tmp_bs.cachebits)) - 1;
+		uint8_t mask = (uint8_t)((1U << (8 - tmp_bs.cachebits)) - 1);
 		bs->data[tmp_bs.off] =
 			(tmp_bs.cache & ~mask) | (bs->data[tmp_bs.off] & mask);
 	}

@@ -68,6 +68,8 @@ int h264_get_sps_derived(const struct h264_sps *sps,
 		sps_derived->MbWidthC = 16;
 		sps_derived->MbHeightC = 16;
 		break;
+	default:
+		break;
 	}
 
 	sps_derived->BitDepthLuma = sps->bit_depth_luma_minus8 + 8;
@@ -181,6 +183,22 @@ out:
 }
 
 
+int h264_get_start_code_length(const uint8_t *data, size_t len)
+{
+	ULOG_ERRNO_RETURN_ERR_IF(data == NULL, EINVAL);
+	ULOG_ERRNO_RETURN_ERR_IF(len < 3, EINVAL);
+
+	if ((len >= 4) && (data[0] == 0x00) && (data[1] == 0x00) &&
+	    (data[2] == 0x00) && (data[3] == 0x01))
+		return 4;
+
+	if ((data[0] == 0x00) && (data[1] == 0x00) && (data[2] == 0x01))
+		return 3;
+
+	return -ENOENT;
+}
+
+
 static int find_start_code(const uint8_t *buf, size_t len, size_t *start)
 {
 	const uint8_t *p = buf;
@@ -211,7 +229,9 @@ int h264_byte_stream_to_avcc(uint8_t *data, size_t len)
 {
 	int res;
 	uint32_t nalu_len_be;
-	size_t start, next_start, nalu_len;
+	size_t start;
+	size_t next_start;
+	size_t nalu_len;
 
 	ULOG_ERRNO_RETURN_ERR_IF(data == NULL, EINVAL);
 	ULOG_ERRNO_RETURN_ERR_IF(len == 0, EINVAL);
@@ -238,7 +258,9 @@ int h264_byte_stream_to_avcc(uint8_t *data, size_t len)
 		} else {
 			nalu_len = next_start;
 		}
-		nalu_len_be = htonl(nalu_len);
+		if (nalu_len > UINT32_MAX)
+			return -ENOMEM;
+		nalu_len_be = htonl((uint32_t)nalu_len);
 		memcpy(data, &nalu_len_be, sizeof(uint32_t));
 		data += 4 + nalu_len;
 		len -= (4 + nalu_len);
@@ -250,7 +272,8 @@ int h264_byte_stream_to_avcc(uint8_t *data, size_t len)
 
 int h264_avcc_to_byte_stream(uint8_t *data, size_t len)
 {
-	uint32_t nalu_len, start_code = htonl(0x00000001);
+	uint32_t nalu_len;
+	uint32_t start_code = htonl(0x00000001);
 	size_t offset = 0;
 
 	ULOG_ERRNO_RETURN_ERR_IF(data == NULL, EINVAL);
@@ -259,6 +282,10 @@ int h264_avcc_to_byte_stream(uint8_t *data, size_t len)
 	while (offset < len) {
 		memcpy(&nalu_len, data, sizeof(uint32_t));
 		nalu_len = ntohl(nalu_len);
+		if (nalu_len == 0) {
+			ULOGE("%s: invalid NALU size (%u)", __func__, nalu_len);
+			return -EPROTO;
+		}
 		memcpy(data, &start_code, sizeof(uint32_t));
 		data += 4 + nalu_len;
 		offset += 4 + nalu_len;

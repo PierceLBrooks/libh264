@@ -92,7 +92,7 @@ enum IntraChroma {
 
 /* clang-format off */
 struct h264_macroblock_info {
-	uint32_t mb_type:4;
+	uint32_t mb_type:5;
 	uint32_t intra_chroma_pred_mode:2;
 	uint32_t available:1;
 	uint32_t skipped:1;
@@ -115,7 +115,7 @@ struct h264_macroblock {
 	enum h264_mb_type mb_type;
 	uint32_t raw_mb_type;
 	uint32_t NumMbPart;
-	uint32_t MbPartPredMode[2];
+	uint32_t MbPartPredMode[4];
 
 	uint32_t raw_sub_mb_type[4];
 	uint32_t sub_mb_type[4];
@@ -167,12 +167,12 @@ struct h264_macroblock {
 };
 
 
-void h264_compute_neighbouring_macroblocks(struct h264_ctx *ctx,
+void h264_compute_neighbouring_macroblocks(const struct h264_ctx *ctx,
 					   struct h264_macroblock *mb);
 
 
-void h264_get_neighbouring_luma_cb_cr_4x4(struct h264_ctx *ctx,
-					  struct h264_macroblock *mb,
+void h264_get_neighbouring_luma_cb_cr_4x4(const struct h264_ctx *ctx,
+					  const struct h264_macroblock *mb,
 					  uint32_t idx,
 					  uint32_t *mbAddrA,
 					  uint32_t *idxA,
@@ -180,8 +180,8 @@ void h264_get_neighbouring_luma_cb_cr_4x4(struct h264_ctx *ctx,
 					  uint32_t *idxB);
 
 
-void h264_get_neighbouring_chroma_4x4(struct h264_ctx *ctx,
-				      struct h264_macroblock *mb,
+void h264_get_neighbouring_chroma_4x4(const struct h264_ctx *ctx,
+				      const struct h264_macroblock *mb,
 				      uint32_t idx,
 				      uint32_t *mbAddrA,
 				      uint32_t *idxA,
